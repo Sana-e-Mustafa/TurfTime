@@ -11,7 +11,10 @@
     <nav class="navbar navbar-expand-lg bg-success navbar-dark">
         <div class="container">
             <a class="navbar-brand" asp-controller="Home" asp-action="Index">TurfTime</a>
-            <partial name="_LoginPartial" />
+            <div class="d-flex align-items-center">
+                @await Component.InvokeAsync("BookingCount")
+                <partial name="_LoginPartial" />
+            </div>
         </div>
     </nav>
 
@@ -28,6 +31,27 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+
+    @if (User.IsInRole("Owner"))
+    {
+        <div id="notifBox" class="position-fixed top-0 end-0 p-3" style="z-index:1080; margin-top:70px"></div>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+        <script>
+            var conn = new signalR.HubConnectionBuilder()
+                .withUrl("/notificationHub")
+                .withAutomaticReconnect()
+                .build();
+
+            conn.on("ReceiveNotification", function (msg) {
+                var el = $('<div class="alert alert-success shadow"></div>').text(msg);
+                $('#notifBox').append(el);
+                setTimeout(function () { el.fadeOut(400, function () { $(this).remove(); }); }, 6000);
+            });
+
+            conn.start().catch(function (e) { console.error(e); });
+        </script>
+    }
+
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

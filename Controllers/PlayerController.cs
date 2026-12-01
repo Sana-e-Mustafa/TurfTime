@@ -1,6 +1,8 @@
 ﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
+using TurfTime.Web.Hubs;
 using TurfTime.Web.Models;
 using TurfTime.Web.Repositories;
 
@@ -11,16 +13,19 @@ namespace TurfTime.Web.Controllers
     {
         private readonly ITurfRepository _turfs;
         private readonly IBookingRepository _bookings;
+        private readonly IHubContext<NotificationHub> _hub;
 
-        public PlayerController(ITurfRepository turfs, IBookingRepository bookings)
+        public PlayerController(ITurfRepository turfs, IBookingRepository bookings, IHubContext<NotificationHub> hub)
         {
             _turfs = turfs;
             _bookings = bookings;
+            _hub = hub;
         }
 
         public IActionResult Index()
         {
             ViewBag.City = Request.Cookies["city"];
+            ViewBag.Last = HttpContext.Session.GetString("LastBooking");
             return View(_turfs.GetAll());
         }
 
@@ -35,13 +40,23 @@ namespace TurfTime.Web.Controllers
         }
 
         [HttpPost]
-        public IActionResult Book(int turfId, DateTime date, string slot)
+        public async Task<IActionResult> Book(int turfId, DateTime date, string slot)
         {
             if (date.Date < DateTime.Today)
                 return Json(new { success = false, message = "Pick a valid future date." });
 
             var uid = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
             var ok = _bookings.Create(new Booking { TurfId = turfId, PlayerId = uid, BookingDate = date.Date, Slot = slot });
+
+            if (ok)
+            {
+                var turfName = _turfs.GetById(turfId)?.Name ?? "a turf";
+                var text = $"{turfName} on {date:dd MMM} at {slot}";
+
+                HttpContext.Session.SetString("LastBooking", text);
+                await _hub.Clients.Group("Owners").SendAsync("ReceiveNotification", "New booking: " + text);
+            }
+
             return Json(new { success = ok, message = ok ? "Booked successfully!" : "Slot already taken." });
         }
 

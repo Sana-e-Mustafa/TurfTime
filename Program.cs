@@ -18,6 +18,8 @@ builder.Services.AddScoped<TurfTime.Web.Repositories.ITurfRepository, TurfTime.W
 builder.Services.AddScoped<TurfTime.Web.Repositories.IBookingRepository, TurfTime.Web.Repositories.BookingRepository>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped(typeof(TurfTime.Web.Repositories.IRepository<>), typeof(TurfTime.Web.Repositories.Repository<>));
+builder.Services.AddSignalR();
+builder.Services.AddSession();
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
@@ -38,11 +40,11 @@ else
 
 app.UseHttpsRedirection();
 app.UseRouting();
-
+app.UseSession();
 app.UseAuthorization();
 
 app.MapStaticAssets();
-
+app.MapHub<TurfTime.Web.Hubs.NotificationHub>("/notificationHub");
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}")
