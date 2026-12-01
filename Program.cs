@@ -16,6 +16,8 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options => options.SignIn.Requ
 builder.Services.AddControllersWithViews();
 builder.Services.AddScoped<TurfTime.Web.Repositories.ITurfRepository, TurfTime.Web.Repositories.TurfRepository>();
 builder.Services.AddScoped<TurfTime.Web.Repositories.IBookingRepository, TurfTime.Web.Repositories.BookingRepository>();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped(typeof(TurfTime.Web.Repositories.IRepository<>), typeof(TurfTime.Web.Repositories.Repository<>));
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {

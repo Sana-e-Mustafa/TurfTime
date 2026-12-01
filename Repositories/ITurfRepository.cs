@@ -2,13 +2,8 @@
 
 namespace TurfTime.Web.Repositories
 {
-    public interface ITurfRepository
+    public interface ITurfRepository : IRepository<Turf>
     {
-        List<Turf> GetAll();
-        Turf? GetById(int id);
         List<Turf> Search(string? sport, string? city);
-        void Add(Turf t);
-        void Update(Turf t);
-        void Delete(int id);
     }
 }

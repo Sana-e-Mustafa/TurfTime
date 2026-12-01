@@ -1,58 +1,41 @@
 ﻿using Dapper;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Caching.Memory;
 using TurfTime.Web.Models;
 
 namespace TurfTime.Web.Repositories
 {
-    public class TurfRepository : ITurfRepository
+    public class TurfRepository : Repository<Turf>, ITurfRepository
     {
-        private readonly string _cs;
+        private readonly IMemoryCache _cache;
+        private const string CacheKey = "turfs_all";
 
-        public TurfRepository(IConfiguration config)
+        public TurfRepository(IConfiguration config, IMemoryCache cache) : base(config)
         {
-            _cs = config.GetConnectionString("DefaultConnection")!;
+            _cache = cache;
         }
 
-        public List<Turf> GetAll()
+        public override List<Turf> GetAll()
         {
-            using var conn = new SqlConnection(_cs);
-            return conn.Query<Turf>("SELECT * FROM Turfs").ToList();
+            return _cache.GetOrCreate(CacheKey, entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
+                return base.GetAll();
+            })!;
         }
 
-        public Turf? GetById(int id)
-        {
-            using var conn = new SqlConnection(_cs);
-            return conn.QueryFirstOrDefault<Turf>("SELECT * FROM Turfs WHERE Id=@id", new { id });
-        }
+        public override void Add(Turf t) { base.Add(t); _cache.Remove(CacheKey); }
+        public override void Update(Turf t) { base.Update(t); _cache.Remove(CacheKey); }
+        public override void Delete(int id) { base.Delete(id); _cache.Remove(CacheKey); }
 
         public List<Turf> Search(string? sport, string? city)
         {
             using var conn = new SqlConnection(_cs);
             return conn.Query<Turf>(
                 @"SELECT * FROM Turfs
-                  WHERE (@sport IS NULL OR Sport = @sport)
-                    AND (@city IS NULL OR City = @city)",
-                new { sport, city }).ToList();
-        }
-
-        public void Add(Turf t)
-        {
-            using var conn = new SqlConnection(_cs);
-            conn.Execute(
-                "INSERT INTO Turfs (Name, Sport, City, PricePerHour) VALUES (@Name, @Sport, @City, @PricePerHour)", t);
-        }
-
-        public void Update(Turf t)
-        {
-            using var conn = new SqlConnection(_cs);
-            conn.Execute(
-                "UPDATE Turfs SET Name=@Name, Sport=@Sport, City=@City, PricePerHour=@PricePerHour WHERE Id=@Id", t);
-        }
-
-        public void Delete(int id)
-        {
-            using var conn = new SqlConnection(_cs);
-            conn.Execute("DELETE FROM Turfs WHERE Id=@id", new { id });
+                  WHERE (@Sport IS NULL OR Sport = @Sport)
+                    AND (@City IS NULL OR City = @City)",
+                new { Sport = sport, City = city }).ToList();
         }
     }
 }
